@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goal Achievement — 每日任務達成率</title>
+  <meta name="description" content="把每天的任務列出來，晚上逐項確認，計算當天與當月達成率，給自己一個小 reward，讓生活過得更充實。">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>🌸 Goal Achievement</h1>
+      <p class="sub">每天列出任務、晚上逐項確認、看見自己的達成率，再給自己一個小 reward。</p>
+    </header>
+
+    <section class="card stats" aria-label="達成率總覽">
+      <div class="stat">
+        <span class="stat-label">今日達成率</span>
+        <strong id="todayRate">—</strong>
+        <span id="todayDetail" class="stat-detail">尚未確認</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">本月達成率</span>
+        <strong id="monthRate">—</strong>
+        <span id="monthDetail" class="stat-detail">尚未確認</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">80%+ 連續天數</span>
+        <strong id="streak">0 天</strong>
+        <span class="stat-detail">連續 3 天有週末小獎勵</span>
+      </div>
+      <div class="stat reward" id="rewardBox">
+        <span class="stat-label">今日 Reward</span>
+        <strong id="rewardTitle">🌙 等待今晚確認</strong>
+        <span id="rewardText" class="stat-detail">確認完今天的任務就會出現。</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <h2 id="dayTitle">今天的任務</h2>
+        <label class="date-pick">日期 <input type="date" id="dateInput"></label>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+      <ul id="taskList" class="tasks"></ul>
+      <p id="emptyState" class="empty" hidden>
+        這天還沒有任務。可以手動新增，或從 Google Calendar 匯出 .ics 後匯入。
+        <button type="button" id="demoBtn" class="ghost">載入範例看看</button>
+      </p>
+
+      <form id="addForm" class="add">
+        <input id="newTitle" type="text" placeholder="新增任務，例如：NativeCamp 口說 25 分鐘" required maxlength="120">
+        <input id="newTime" type="time" aria-label="時間（可選）">
+        <button type="submit">加入</button>
+      </form>
+
+      <div class="row actions">
+        <label class="file-btn">匯入 Google Calendar (.ics)
+          <input type="file" id="icsInput" accept=".ics,text/calendar" hidden>
+        </label>
+        <button type="button" id="exportBtn" class="ghost">匯出備份 JSON</button>
+        <label class="file-btn ghost">還原備份
+          <input type="file" id="importJsonInput" accept="application/json" hidden>
+        </label>
+      </div>
+      <p class="hint">資料只存在你的瀏覽器（localStorage），不會上傳到任何伺服器。Google Calendar 匯出方式：設定 → 匯入與匯出 → 匯出。</p>
+    </section>
+
+    <section class="card">
+      <h2>本月足跡</h2>
+      <div id="monthGrid" class="month-grid" aria-label="本月每日達成率"></div>
+      <label class="reflection">今晚的一句話回顧
+        <textarea id="reflection" rows="2" maxlength="280" placeholder="今天最值得記住的一件事是…"></textarea>
+      </label>
+    </section>
+
+    <footer>
+      <p>完成 = 1、部分完成 = 0.5、未完成 = 0；未確認的任務不計入達成率。低達成率的日子不懲罰，只把明天的第一步變小一點。🌱</p>
+    </footer>
+  </main>
+  <script src="achievement.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
