@@ -52,8 +52,11 @@
       <form id="addForm" class="add">
         <input id="newTitle" type="text" placeholder="新增任務，例如：NativeCamp 口說 25 分鐘" required maxlength="120">
         <input id="newTime" type="time" aria-label="時間（可選）">
+        <input id="newLink" type="url" placeholder="相關連結（可選），例如 Notion 追蹤頁" maxlength="1000">
+        <input id="newCriteria" type="text" placeholder="怎樣算達成（可選），例如：使用至少 2 個新表達，紀錄 2 個錯誤" maxlength="1000">
         <button type="submit">加入</button>
       </form>
+      <p class="hint">同名任務會自動帶出先前定下的連結與達成標準，不用每週重填。</p>
 
       <div class="row actions">
         <label class="file-btn">匯入 Google Calendar (.ics)
