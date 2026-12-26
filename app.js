@@ -9,13 +9,29 @@ let selectedKey = GA.toKey(new Date());
 function load() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (parsed && typeof parsed === "object") return { days: {}, reflections: {}, ...parsed };
+    if (parsed && typeof parsed === "object") return { days: {}, reflections: {}, templates: {}, ...parsed };
   } catch (_) { /* corrupted storage falls back to empty */ }
-  return { days: {}, reflections: {} };
+  return { days: {}, reflections: {}, templates: {} };
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function tasksOf(key) { return state.days[key] || []; }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+/** Same-title template: link + criteria remembered across weeks. */
+function templateFor(title) { return state.templates[title] || {}; }
+function rememberTemplate(title, linkUrl, doneCriteria) {
+  if (linkUrl || doneCriteria) state.templates[title] = { linkUrl: linkUrl || "", doneCriteria: doneCriteria || "" };
+}
+function withTemplate(task, preferTemplate) {
+  const tpl = templateFor(task.title);
+  // Imports must not overwrite details the user set (the template);
+  // a task the user just typed wins over the template.
+  return {
+    ...task,
+    linkUrl: preferTemplate ? (tpl.linkUrl || GA.safeLink(task.linkUrl) || "") : (GA.safeLink(task.linkUrl) || tpl.linkUrl || ""),
+    doneCriteria: preferTemplate ? (tpl.doneCriteria || task.doneCriteria || "") : (task.doneCriteria || tpl.doneCriteria || ""),
+  };
+}
 
 function monthTasks(year, month) {
   return Object.entries(state.days)
@@ -69,6 +85,31 @@ function render() {
       time.textContent = task.time;
       meta.append(time);
     }
+    const detail = document.createElement("div");
+    detail.className = "detail";
+    if (task.doneCriteria) {
+      const criteria = document.createElement("p");
+      criteria.className = "criteria";
+      criteria.textContent = `怎樣算達成：${task.doneCriteria}`;
+      detail.append(criteria);
+    }
+    const link = GA.safeLink(task.linkUrl);
+    if (link) {
+      const a = document.createElement("a");
+      a.href = link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.className = "task-link";
+      a.textContent = link.includes("notion.") ? "開啟 Notion 追蹤頁 ↗" : "開啟相關連結 ↗";
+      detail.append(a);
+    }
+    if (!task.doneCriteria && !link) {
+      const empty = document.createElement("p");
+      empty.className = "criteria muted";
+      empty.textContent = "還沒有連結與達成標準，點「編輯詳情」補上。";
+      detail.append(empty);
+    }
+    meta.append(detail);
     const btns = document.createElement("div");
     btns.className = "status-btns";
     [["done", "完成"], ["partial", "部分"], ["missed", "未完成"]].forEach(([status, label]) => {
@@ -82,6 +123,25 @@ function render() {
       });
       btns.append(btn);
     });
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "編輯詳情";
+    edit.addEventListener("click", () => {
+      const nextLink = prompt("相關連結（https://…，留空清除）", task.linkUrl || "");
+      if (nextLink === null) return;
+      const nextCriteria = prompt("怎樣算達成（留空清除）", task.doneCriteria || "");
+      if (nextCriteria === null) return;
+      const linkUrl = GA.safeLink(nextLink);
+      const doneCriteria = nextCriteria.trim();
+      // Apply to every same-title task and remember as the template,
+      // so next week's recurring task carries it automatically.
+      for (const dayTasks of Object.values(state.days)) {
+        for (const t of dayTasks) if (t.title === task.title) { t.linkUrl = linkUrl; t.doneCriteria = doneCriteria; }
+      }
+      rememberTemplate(task.title, linkUrl, doneCriteria);
+      save(); render();
+    });
+    btns.append(edit);
     const del = document.createElement("button");
     del.type = "button";
     del.textContent = "刪除";
@@ -121,8 +181,13 @@ $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const title = $("newTitle").value.trim();
   if (!title) return;
-  (state.days[selectedKey] ||= []).push({ id: uid(), title, time: $("newTime").value, status: "pending" });
-  $("newTitle").value = ""; $("newTime").value = "";
+  const task = withTemplate({
+    id: uid(), title, time: $("newTime").value, status: "pending",
+    linkUrl: GA.safeLink($("newLink").value), doneCriteria: $("newCriteria").value.trim(),
+  });
+  (state.days[selectedKey] ||= []).push(task);
+  rememberTemplate(title, task.linkUrl, task.doneCriteria);
+  $("newTitle").value = ""; $("newTime").value = ""; $("newLink").value = ""; $("newCriteria").value = "";
   save(); render();
 });
 $("reflection").addEventListener("input", (e) => { state.reflections[selectedKey] = e.target.value; save(); });
@@ -135,7 +200,19 @@ $("icsInput").addEventListener("change", async (e) => {
   for (const ev of events) {
     const day = (state.days[ev.date] ||= []);
     const duplicate = day.some((t) => t.title === ev.title && (t.time || "") === (ev.time || ""));
-    if (!duplicate) { day.push({ id: uid(), title: ev.title, time: ev.time, status: "pending", source: "google-calendar-ics" }); added += 1; }
+    if (!duplicate) {
+      day.push(withTemplate({
+        id: uid(), title: ev.title, time: ev.time, status: "pending",
+        source: "google-calendar-ics", linkUrl: ev.linkUrl || "", doneCriteria: ev.doneCriteria || "",
+      }, true));
+      added += 1;
+    } else {
+      // Fill in link/criteria on already-imported tasks that lack them,
+      // without overwriting anything the user edited.
+      const existing = day.find((t) => t.title === ev.title && (t.time || "") === (ev.time || ""));
+      if (existing && !existing.linkUrl && ev.linkUrl) existing.linkUrl = ev.linkUrl;
+      if (existing && !existing.doneCriteria && ev.doneCriteria) existing.doneCriteria = ev.doneCriteria;
+    }
   }
   save(); render();
   alert(`已匯入 ${added} 項任務（重複的已略過）。今晚再逐項確認完成狀態就好 🌸`);
@@ -143,8 +220,15 @@ $("icsInput").addEventListener("change", async (e) => {
 });
 
 $("demoBtn").addEventListener("click", () => {
-  const demo = ["AI/ML 閱讀＋英文寫作", "NativeCamp 口說 25 分鐘", "晚上戶外籃球", "睡前回顧今天"];
-  state.days[selectedKey] = demo.map((title, i) => ({ id: uid(), title, time: "", status: i === 0 ? "done" : "pending" }));
+  const demo = [
+    ["AI/ML 閱讀＋英文寫作", "讀一篇短篇專業英文素材；產出 120–150 字工作摘要，先自己寫再修正。"],
+    ["NativeCamp 口說 25 分鐘", "使用至少 2 個新表達，紀錄 2 個錯誤。"],
+    ["晚上戶外籃球", "打滿 40 分鐘，結束後拉筋 5 分鐘。"],
+    ["睡前回顧今天", "寫下一句話回顧，並選出明天最重要的一件事。"],
+  ];
+  state.days[selectedKey] = demo.map(([title, doneCriteria], i) => ({
+    id: uid(), title, time: "", status: i === 0 ? "done" : "pending", linkUrl: "", doneCriteria,
+  }));
   save(); render();
 });
 
@@ -162,7 +246,7 @@ $("importJsonInput").addEventListener("change", async (e) => {
   try {
     const parsed = JSON.parse(await file.text());
     if (!parsed || typeof parsed.days !== "object") throw new Error("bad format");
-    state = { days: {}, reflections: {}, ...parsed };
+    state = { days: {}, reflections: {}, templates: {}, ...parsed };
     save(); render();
   } catch (_) { alert("這個備份檔格式不正確，沒有還原。"); }
   e.target.value = "";

@@ -84,7 +84,14 @@
       const line = rawLine.trim();
       if (line === "BEGIN:VEVENT") current = {};
       else if (line === "END:VEVENT") {
-        if (current && current.title && current.date) events.push(current);
+        if (current && current.title && current.date) {
+          const details = extractDetails(current.description || "", current.url || "");
+          if (details.linkUrl) current.linkUrl = details.linkUrl;
+          if (details.doneCriteria) current.doneCriteria = details.doneCriteria;
+          delete current.description;
+          delete current.url;
+          events.push(current);
+        }
         current = null;
       } else if (current) {
         const sep = line.indexOf(":");
@@ -97,6 +104,8 @@
           if (parsed) Object.assign(current, parsed);
         }
         if (name === "UID") current.uid = value.trim();
+        if (name === "DESCRIPTION") current.description = unescapeIcs(value);
+        if (name === "URL") current.url = value.trim();
       }
     }
     return events;
@@ -121,5 +130,38 @@
     return value.replace(/\\n/gi, " ").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\").trim();
   }
 
-  return { WEIGHTS, isConfirmed, achievementRate, summarize, rewardFor, streak, toKey, parseIcs };
+  /** Only http(s) links are ever rendered as clickable. */
+  function safeLink(value) {
+    const text = String(value || "").trim();
+    return /^https?:\/\/[^\s<>"']+$/i.test(text) ? text : "";
+  }
+
+  /**
+   * Split a calendar event description into a related link and the
+   * "what counts as done" criteria. Example description:
+   *   "讀一篇短篇專業英文素材；產出 120–150 字工作摘要，先自己寫再修正。\n追蹤頁：https://…"
+   * becomes { linkUrl: "https://…", doneCriteria: "讀一篇…先自己寫再修正。" }
+   */
+  function extractDetails(description, explicitUrl) {
+    const plain = String(description || "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">");
+    const urls = plain.match(/https?:\/\/[^\s<>"')]+/gi) || [];
+    const linkUrl = safeLink(explicitUrl) || safeLink(urls[0] || "");
+    let criteria = plain;
+    for (const url of urls) criteria = criteria.split(url).join(" ");
+    criteria = criteria
+      .replace(/(追蹤頁|相關連結|連結|link)\s*[:：]?\s*$/gim, "")
+      .replace(/\s*\n\s*/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return { linkUrl, doneCriteria: criteria };
+  }
+
+  return { WEIGHTS, isConfirmed, achievementRate, summarize, rewardFor, streak, toKey, parseIcs, extractDetails, safeLink };
 });

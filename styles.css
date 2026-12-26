@@ -71,3 +71,9 @@ input, textarea {
 .reflection { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
 footer { font-size: .9rem; }
 @media (max-width: 560px) { .task { flex-direction: column; align-items: stretch; } .status-btns { justify-content: flex-start; } }
+.detail { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.criteria { margin: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.criteria.muted { font-style: italic; }
+.task-link { color: var(--accent2); font-weight: 600; text-decoration: none; font-size: .9rem; }
+.task-link:hover { text-decoration: underline; }
+#newLink, #newCriteria { flex: 1 1 240px; }
