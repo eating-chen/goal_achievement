@@ -2,6 +2,7 @@ import { AddTaskForm } from "./AddTaskForm";
 import { DataActions } from "./DataActions";
 import { TaskItem } from "./TaskItem";
 import type { NewTaskInput } from "../../hooks/useGoalState";
+import { dayTitle } from "../../lib/calendar";
 import type { Task, TaskStatus } from "../../types/task";
 
 interface DaySectionProps {
@@ -10,6 +11,7 @@ interface DaySectionProps {
   dayTasks: Task[];
   rate: number | null;
   onSelectDate: (key: string) => void;
+  onGoToday: () => void;
   onAdd: (input: NewTaskInput) => void;
   onToggleStatus: (task: Task, status: TaskStatus) => void;
   onEditDetails: (task: Task) => void;
@@ -28,7 +30,7 @@ export function DaySection(props: DaySectionProps) {
   return (
     <section className="card">
       <div className="row between">
-        <h2>{props.selectedKey === props.todayKey ? "今天的任務" : `${props.selectedKey} 的任務`}</h2>
+        <h2>{dayTitle(props.selectedKey, props.todayKey)}</h2>
         <label className="date-pick">
           日期{" "}
           <input
@@ -52,7 +54,15 @@ export function DaySection(props: DaySectionProps) {
           />
         ))}
       </ul>
-      {props.dayTasks.length === 0 && (
+      {props.dayTasks.length === 0 && props.selectedKey !== props.todayKey && (
+        <p className="empty">
+          這天沒有任務。你正在看的不是今天；今天的任務沒有不見。{" "}
+          <button type="button" className="ghost" onClick={props.onGoToday}>
+            回到今天
+          </button>
+        </p>
+      )}
+      {props.dayTasks.length === 0 && props.selectedKey === props.todayKey && (
         <p className="empty">
           這天還沒有任務。可以手動新增，或從 Google Calendar 匯出 .ics 後匯入。{" "}
           <button type="button" className="ghost" onClick={props.onLoadDemo}>
