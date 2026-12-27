@@ -9,9 +9,16 @@ let selectedKey = GA.toKey(new Date());
 function load() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (parsed && typeof parsed === "object") return { days: {}, reflections: {}, templates: {}, ...parsed };
+    if (parsed && typeof parsed === "object") return dedupeState({ days: {}, reflections: {}, templates: {}, ...parsed });
   } catch (_) { /* corrupted storage falls back to empty */ }
   return { days: {}, reflections: {}, templates: {} };
+}
+/** Collapse any duplicates already in storage (same date + title + start time). */
+function dedupeState(next) {
+  for (const [key, tasks] of Object.entries(next.days || {})) {
+    if (Array.isArray(tasks)) next.days[key] = GA.dedupeTasks(tasks, key);
+  }
+  return next;
 }
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function tasksOf(key) { return state.days[key] || []; }
@@ -36,7 +43,7 @@ function withTemplate(task, preferTemplate) {
 function monthTasks(year, month) {
   return Object.entries(state.days)
     .filter(([key]) => key.startsWith(`${year}-${String(month).padStart(2, "0")}-`))
-    .flatMap(([, tasks]) => tasks);
+    .flatMap(([key, tasks]) => tasks.map((t) => ({ ...t, date: key })));
 }
 
 function render() {
@@ -185,8 +192,10 @@ $("addForm").addEventListener("submit", (e) => {
     id: uid(), title, time: $("newTime").value, status: "pending",
     linkUrl: GA.safeLink($("newLink").value), doneCriteria: $("newCriteria").value.trim(),
   });
-  (state.days[selectedKey] ||= []).push(task);
+  const result = GA.addTaskUnique(tasksOf(selectedKey), task, selectedKey);
+  state.days[selectedKey] = result.tasks;
   rememberTemplate(title, task.linkUrl, task.doneCriteria);
+  if (!result.added) alert("這項任務今天已經有了，已合併成一份，不會重複計算 🌸");
   $("newTitle").value = ""; $("newTime").value = ""; $("newLink").value = ""; $("newCriteria").value = "";
   save(); render();
 });
@@ -198,21 +207,16 @@ $("icsInput").addEventListener("change", async (e) => {
   const events = GA.parseIcs(await file.text());
   let added = 0;
   for (const ev of events) {
-    const day = (state.days[ev.date] ||= []);
-    const duplicate = day.some((t) => t.title === ev.title && (t.time || "") === (ev.time || ""));
-    if (!duplicate) {
-      day.push(withTemplate({
-        id: uid(), title: ev.title, time: ev.time, status: "pending",
-        source: "google-calendar-ics", linkUrl: ev.linkUrl || "", doneCriteria: ev.doneCriteria || "",
-      }, true));
-      added += 1;
-    } else {
-      // Fill in link/criteria on already-imported tasks that lack them,
-      // without overwriting anything the user edited.
-      const existing = day.find((t) => t.title === ev.title && (t.time || "") === (ev.time || ""));
-      if (existing && !existing.linkUrl && ev.linkUrl) existing.linkUrl = ev.linkUrl;
-      if (existing && !existing.doneCriteria && ev.doneCriteria) existing.doneCriteria = ev.doneCriteria;
-    }
+    // Identity is date + title + start time, not the calendar UID:
+    // a task added manually and later imported (or re-imported under a
+    // different UID) merges into the existing copy, keeping its
+    // confirmed status and any link/criteria already set.
+    const result = GA.addTaskUnique(tasksOf(ev.date), withTemplate({
+      id: uid(), title: ev.title, time: ev.time, status: "pending",
+      source: "google-calendar-ics", linkUrl: ev.linkUrl || "", doneCriteria: ev.doneCriteria || "",
+    }, true), ev.date);
+    state.days[ev.date] = result.tasks;
+    if (result.added) added += 1;
   }
   save(); render();
   alert(`已匯入 ${added} 項任務（重複的已略過）。今晚再逐項確認完成狀態就好 🌸`);
@@ -246,7 +250,7 @@ $("importJsonInput").addEventListener("change", async (e) => {
   try {
     const parsed = JSON.parse(await file.text());
     if (!parsed || typeof parsed.days !== "object") throw new Error("bad format");
-    state = { days: {}, reflections: {}, templates: {}, ...parsed };
+    state = dedupeState({ days: {}, reflections: {}, templates: {}, ...parsed });
     save(); render();
   } catch (_) { alert("這個備份檔格式不正確，沒有還原。"); }
   e.target.value = "";
