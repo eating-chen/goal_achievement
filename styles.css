@@ -77,3 +77,6 @@ footer { font-size: .9rem; }
 .task-link { color: var(--accent2); font-weight: 600; text-decoration: none; font-size: .9rem; }
 .task-link:hover { text-decoration: underline; }
 #newLink, #newCriteria { flex: 1 1 240px; }
+.stat.reward button { margin-top: 8px; align-self: flex-start; }
+button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.task[data-status="excluded"] .title { color: var(--muted); text-decoration: line-through; }
