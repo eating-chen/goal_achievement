@@ -40,15 +40,16 @@ Reward 分四級（由「小秘書」決定 😊），**全部任務確認完才
 
 ## 使用方式
 
-不需要安裝、不需要帳號、不需要後端：
+React + TypeScript + Vite，需要 Node.js：
 
 ```bash
 git clone https://github.com/eating-chen/goal_achievement.git
 cd goal_achievement
-# 直接用瀏覽器打開 index.html，或起一個本機伺服器：
-python3 -m http.server 8000
-# 開 http://localhost:8000
+npm install
+npm run dev      # 開 http://localhost:5173
 ```
+
+正式部署先 `npm run build`，產出在 `dist/`，丟到任何靜態主機即可。
 
 ### 匯入 Google Calendar 任務
 
@@ -72,25 +73,43 @@ python3 -m http.server 8000
 
 ## 開發
 
-零依賴、不用 build。每個檔案都控制在約 150 行內，方便 code review；
-邏輯檔同時能在瀏覽器（classic script，`file://` 直接開也可以）與 Node 執行，
-所以 UI 用的規則就是測試覆蓋的規則。
+架構依職責分類，檔案位置就說明用途；每個檔案原則上控制在 100–150 行內
+（內聚性需要時可超過，但要在 PR 說明理由），方便 code review。
+業務規則只放在 `src/lib/` 純邏輯並有測試，元件只負責渲染與 dispatch。
+
+```
+src/
+  components/        共用呈現元件（Stat）
+  features/
+    stats/           達成率總覽、reward、本月足跡
+    tasks/           任務列表、新增表單、匯入匯出
+  hooks/             狀態與動作（useGoalState、useDataActions）
+  lib/               純邏輯：達成率/reward、去重、ics 解析、範本（附 Vitest 測試）
+  services/          localStorage 持久化與備份解析
+  types/             共用型別
+  App.tsx            只負責組裝
+  main.tsx           進入點
+```
 
 | 檔案 | 內容 |
 |---|---|
-| `core.js` | 狀態權重、確認／不計入判斷、日期 key |
-| `tasks.js` | 任務身分（日期＋標題＋開始時間）與去重合併 |
-| `rate.js` | 達成率、reward 四級與領取把關、本月達成率、連續天數 |
-| `ics.js` | Google Calendar `.ics` 解析、連結／達成標準抽取 |
-| `achievement.js` | 把上面邏輯模組彙整成一個 API |
-| `state.js` | localStorage 狀態、同名任務範本 |
-| `task-list.js` / `render.js` | 任務列表與統計／reward／月曆渲染 |
-| `app.js` | 事件綁定：新增、匯入匯出、領 reward |
-| `test/` | Node 內建 test runner，`node --test` |
+| `src/lib/core.ts` | 狀態權重、確認／不計入判斷、日期 key |
+| `src/lib/tasks.ts` | 任務身分（日期＋標題＋開始時間）與去重合併 |
+| `src/lib/rate.ts` | 達成率、reward 四級與領取把關、本月達成率、連續天數 |
+| `src/lib/ics.ts` | Google Calendar `.ics` 解析、連結／達成標準抽取 |
+| `src/lib/templates.ts` | 同名任務範本：自動帶出、編輯套用 |
+| `src/services/storage.ts` | localStorage（沿用舊 key，資料不遺失）、JSON 備份 |
+| `src/hooks/` | 狀態管理與檔案匯入匯出動作 |
+| `src/features/` | 畫面功能區塊 |
+| `src/lib/*.test.ts` | Vitest 測試，規則與舊版等價 |
 
 ```bash
-node --test
+npm test         # Vitest
+npm run build    # 型別檢查 + 打包
 ```
+
+開發原則：KISS、DRY（第二次重複才抽共用）、YAGNI（不做沒被要求的功能）、
+SOLID 輕量套用（一個檔案一個職責、props 小而專注）。
 
 ## Roadmap
 
