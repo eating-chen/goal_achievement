@@ -13,7 +13,8 @@
    每項任務都能附上**相關連結**（例如 Notion 追蹤頁）和**怎樣算達成**的標準，
    點開任務就知道要去哪裡做、做到什麼程度算完成。
 2. **晚上**：逐項標記完成 / 部分完成 / 未完成——不用假裝全做完，部分完成也算數。
-3. **看見進度**：當天與當月達成率、75%+ 連續天數、本月足跡一目了然。
+3. **看見進度**：上方分頁切換總覽／每日任務／月曆檢視／獎勵紀錄；總覽是 Dashboard，
+   達成率環、KPI、近 14 天趨勢、狀態分布與星期平均一目了然。
 4. **給自己 reward**：達成率高就好好犒賞自己；低的日子不懲罰，只把明天的第一步變小。
 
 ## 達成率怎麼算
@@ -79,9 +80,10 @@ npm run dev      # 開 http://localhost:5173
 
 ```
 src/
-  components/        共用呈現元件（Stat）
+  components/        共用呈現元件（TabBar、RateRing、Stat）
   features/
-    stats/           達成率總覽、reward、本月足跡
+    dashboard/       總覽 Dashboard：KPI、趨勢、狀態分布、星期平均
+    stats/           reward 領取與紀錄、月曆檢視
     tasks/           任務列表、新增表單、匯入匯出
   hooks/             狀態與動作（useGoalState、useDataActions）
   lib/               純邏輯：達成率/reward、去重、ics 解析、範本（附 Vitest 測試）
@@ -96,6 +98,8 @@ src/
 | `src/lib/core.ts` | 狀態權重、確認／不計入判斷、日期 key |
 | `src/lib/tasks.ts` | 任務身分（日期＋標題＋開始時間）與去重合併 |
 | `src/lib/rate.ts` | 達成率、reward 四級與領取把關、本月達成率、連續天數 |
+| `src/lib/dashboard.ts` | Dashboard 聚合：14 天趨勢、狀態分布、星期平均、KPI、reward 次數 |
+| `src/lib/holidays.ts` | 台灣國定假日與補假（2026–2027，依行政院人事行政總處辦公日曆表；僅標記，不影響達成率） |
 | `src/lib/ics.ts` | Google Calendar `.ics` 解析、連結／達成標準抽取 |
 | `src/lib/templates.ts` | 同名任務範本：自動帶出、編輯套用 |
 | `src/services/storage.ts` | localStorage（沿用舊 key，資料不遺失）、JSON 備份 |
