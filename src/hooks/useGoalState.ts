@@ -84,9 +84,11 @@ export function useGoalState() {
     }));
   }
 
-  function claim(): void {
-    const claimed = state.claimedRewards[selectedKey];
-    const result = claimReward(tasksOf(selectedKey), Boolean(claimed));
+  /** Claim is always for a named day (today), never for whatever
+   *  day the calendar happens to be browsing. */
+  function claim(key: string): void {
+    const claimed = state.claimedRewards[key];
+    const result = claimReward(tasksOf(key), Boolean(claimed));
     if (!result.ok || !result.reward || result.rate === null) {
       alert(
         result.reason === "pending"
@@ -100,7 +102,7 @@ export function useGoalState() {
       ...prev,
       claimedRewards: {
         ...prev.claimedRewards,
-        [selectedKey]: {
+        [key]: {
           tier: reward.tier,
           emoji: reward.emoji,
           title: reward.title,
@@ -112,10 +114,10 @@ export function useGoalState() {
     alert(`${reward.emoji} ${reward.title}領取成功！${reward.text}`);
   }
 
-  function setReflection(text: string): void {
+  function setReflection(key: string, text: string): void {
     setState((prev) => ({
       ...prev,
-      reflections: { ...prev.reflections, [selectedKey]: text },
+      reflections: { ...prev.reflections, [key]: text },
     }));
   }
 

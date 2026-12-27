@@ -6,6 +6,7 @@ import { RewardPanel } from "./features/stats/RewardPanel";
 import { DaySection } from "./features/tasks/DaySection";
 import { useDataActions } from "./hooks/useDataActions";
 import { useGoalState } from "./hooks/useGoalState";
+import { isSameMonth, monthOf, shiftMonth } from "./lib/calendar";
 import { toKey } from "./lib/core";
 import { claimReward, streak, summarize } from "./lib/rate";
 
@@ -16,9 +17,12 @@ export function App() {
   const [tab, setTab] = useState<TabId>("overview");
 
   const todayKey = toKey(new Date());
-  const [year, month] = goal.selectedKey.split("-").map(Number);
+  // Browsing the calendar is its own state: flipping months must not
+  // move the day shown in 每日任務 / 獎勵紀錄.
+  const [browseMonth, setBrowseMonth] = useState(() => monthOf(todayKey));
   const dayTasks = goal.tasksOf(goal.selectedKey);
   const day = summarize(dayTasks);
+  const todayTasks = goal.tasksOf(todayKey);
   const todayPending = summarize(goal.tasksOf(todayKey)).pending;
   const rewardReady = claimReward(
     goal.tasksOf(todayKey),
@@ -30,6 +34,13 @@ export function App() {
     setTab("tasks");
   }
 
+  function selectTab(next: TabId) {
+    // 每日任務 always opens on today; other days are picked
+    // explicitly from the calendar or the date input.
+    if (next === "tasks") goal.setSelectedKey(todayKey);
+    setTab(next);
+  }
+
   return (
     <main className="wrap">
       <header>
@@ -39,7 +50,7 @@ export function App() {
 
       <TabBar
         active={tab}
-        onSelect={setTab}
+        onSelect={selectTab}
         tabs={[
           { id: "overview", label: "總覽" },
           { id: "tasks", label: "每日任務", badge: todayPending },
@@ -59,6 +70,7 @@ export function App() {
           dayTasks={dayTasks}
           rate={day.rate}
           onSelectDate={goal.setSelectedKey}
+          onGoToday={() => goal.setSelectedKey(todayKey)}
           onAdd={goal.addTask}
           onToggleStatus={goal.toggleStatus}
           onEditDetails={goal.editDetails}
@@ -73,16 +85,23 @@ export function App() {
       {tab === "calendar" && (
         <section className="card">
           <div className="row between">
-            <h2>{year} 年 {month} 月</h2>
-            {goal.selectedKey !== todayKey && (
-              <button type="button" className="ghost" onClick={() => openDay(todayKey)}>
-                回到今天
-              </button>
-            )}
+            <h2>{browseMonth.year} 年 {browseMonth.month} 月</h2>
+            <div className="row">
+              <button type="button" className="ghost" aria-label="上個月"
+                onClick={() => setBrowseMonth((m) => shiftMonth(m, -1))}>‹</button>
+              {!isSameMonth(browseMonth, monthOf(todayKey)) && (
+                <button type="button" className="ghost"
+                  onClick={() => setBrowseMonth(monthOf(todayKey))}>
+                  回到本月
+                </button>
+              )}
+              <button type="button" className="ghost" aria-label="下個月"
+                onClick={() => setBrowseMonth((m) => shiftMonth(m, 1))}>›</button>
+            </div>
           </div>
           <MonthGrid
-            year={year}
-            month={month}
+            year={browseMonth.year}
+            month={browseMonth.month}
             todayKey={todayKey}
             tasksOf={goal.tasksOf}
             onSelect={openDay}
@@ -93,8 +112,8 @@ export function App() {
               rows={2}
               maxLength={280}
               placeholder="今天最值得記住的一件事是…"
-              value={goal.state.reflections[goal.selectedKey] || ""}
-              onChange={(e) => goal.setReflection(e.target.value)}
+              value={goal.state.reflections[todayKey] || ""}
+              onChange={(e) => goal.setReflection(todayKey, e.target.value)}
             />
           </label>
         </section>
@@ -103,11 +122,11 @@ export function App() {
       {tab === "rewards" && (
         <RewardPanel
           state={goal.state}
-          selectedKey={goal.selectedKey}
-          day={day}
-          dayTasks={dayTasks}
+          selectedKey={todayKey}
+          day={summarize(todayTasks)}
+          dayTasks={todayTasks}
           streakDays={streak(goal.state.days, todayKey)}
-          onClaim={goal.claim}
+          onClaim={() => goal.claim(todayKey)}
         />
       )}
 
