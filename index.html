@@ -26,7 +26,7 @@
         <span id="monthDetail" class="stat-detail">尚未確認</span>
       </div>
       <div class="stat">
-        <span class="stat-label">80%+ 連續天數</span>
+        <span class="stat-label">75%+ 連續天數</span>
         <strong id="streak">0 天</strong>
         <span class="stat-detail">連續 3 天有週末小獎勵</span>
       </div>
@@ -34,6 +34,8 @@
         <span class="stat-label">今日 Reward</span>
         <strong id="rewardTitle">🌙 等待今晚確認</strong>
         <span id="rewardText" class="stat-detail">確認完今天的任務就會出現。</span>
+        <span id="rewardTiers" class="stat-detail"></span>
+        <button type="button" id="claimBtn" disabled>全部確認完才能領</button>
       </div>
     </section>
 
@@ -79,10 +81,17 @@
     </section>
 
     <footer>
-      <p>完成 = 1、部分完成 = 0.5、未完成 = 0；未確認的任務不計入達成率。低達成率的日子不懲罰，只把明天的第一步變小一點。🌱</p>
+      <p>完成 = 1、部分完成 = 0.5、未完成／未確認 = 0，分母是當天全部任務（不計入除外）——做完 1/7 是 14%，不是 100%。Reward 分 25%／50%／75%／100% 四級，全部確認完才能領。低達成率的日子不懲罰，只把明天的第一步變小一點。🌱</p>
     </footer>
   </main>
+  <script src="core.js"></script>
+  <script src="tasks.js"></script>
+  <script src="rate.js"></script>
+  <script src="ics.js"></script>
   <script src="achievement.js"></script>
+  <script src="state.js"></script>
+  <script src="task-list.js"></script>
+  <script src="render.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
