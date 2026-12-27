@@ -1,6 +1,6 @@
 import { WEIGHTS, counted, isConfirmed, isExcluded, toKey } from "./core";
 import { dedupeTasks } from "./tasks";
-import type { DaySummary, Reward, Task } from "../types/task";
+import type { AppState, DaySummary, Reward, Task } from "../types/task";
 
 /**
  * Achievement rate, reward tiers and claiming.
@@ -122,3 +122,19 @@ export function streak(daysByKey: Record<string, Task[]>, endKey: string, thresh
   }
   return count;
 }
+
+/** Claims per reward tier within the month, lowest tier first. */
+export function rewardCounts(
+  state: AppState,
+  monthPrefix: string,
+): Array<{ tier: string; emoji: string; title: string; count: number }> {
+  return REWARD_TIERS.map((tier) => ({
+    tier: tier.tier,
+    emoji: tier.emoji,
+    title: tier.title,
+    count: Object.entries(state.claimedRewards).filter(
+      ([key, claim]) => key.startsWith(monthPrefix) && claim.tier === tier.tier,
+    ).length,
+  }));
+}
+
